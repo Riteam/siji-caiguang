@@ -16,6 +16,26 @@ export type Frame = {
   layers: boolean[]
 }
 export type Action = 'top' | 'reset' | 'in' | 'out'
+const initial = { angle: 0.655, pitch: 0.8, zoom: 1, x: 0, y: 0, overhead: 0 }
+const overhead = { ...initial, angle: 0, pitch: Math.PI / 2, overhead: 1 }
+
+// Fit the two preset views only. Live orbit angles must never change pixels per metre.
+function fitViews(w: number, d: number, width: number, height: number, fitHeight: number) {
+  function fit({ angle, pitch }: typeof initial) {
+    const dx = Math.abs(Math.sin(angle))
+    const dz = Math.abs(Math.cos(angle))
+    const spread = w * dz + d * dx
+    const deep = d * dz + w * dx
+    const fitWidth = (width * 0.92) / (spread + 0.61)
+    const vertical = 0.948 / (deep * Math.sin(pitch) + 2.99 * Math.cos(pitch) + 0.81)
+    return {
+      home: Math.min(fitWidth, fitHeight * vertical),
+      full: Math.min(fitWidth, height * vertical),
+    }
+  }
+  return { normal: fit(initial), top: fit(overhead) }
+}
+
 export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void) {
   const world = new T.Scene(),
     cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160)
@@ -36,15 +56,16 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     centerOffset = 0
   let house = model(3, true),
     f: Frame,
-    angle = 0.655,
-    pitch = 0.8,
-    zoom = 1,
+    angle = initial.angle,
+    pitch = initial.pitch,
+    zoom = initial.zoom,
+    overheadMix = initial.overhead,
     panX = 0,
     panY = 0,
     width = 0,
     height = 0
-  const initial = () => ({ angle: 0.655, pitch: 0.8, zoom: 1, x: 0, y: 0 })
-  let dest = initial()
+  let dest = { ...initial }
+  let views: ReturnType<typeof fitViews> | undefined
   const sky = new T.HemisphereLight(0xfffdfa, 0xe1d9d3, 2.04)
   const fill = new T.DirectionalLight(0xffffff, 1.05)
   fill.position.set(2, 5, 7)
@@ -182,6 +203,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       const bottom = desktop ? daily.offsetTop : height
       fitHeight = bottom > top ? bottom - top : height
       centerOffset = bottom > top ? (top + bottom - height) / 2 : 0
+      views = undefined
     }
     const dt = clamp(ms - prev, 1, 40)
     prev = ms
@@ -194,6 +216,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     angle = smooth(angle, dest.angle)
     pitch = smooth(pitch, dest.pitch)
     zoom = smooth(zoom, dest.zoom)
+    overheadMix = smooth(overheadMix, dest.overhead)
     panX = smooth(panX, dest.x)
     panY = smooth(panY, dest.y)
     const { p, root, cuts } = house,
@@ -207,12 +230,9 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     cam.position.set(dx * ca * 43, 1.09 + 43 * sa, dz * ca * 43)
     cam.up.set(-dx * sa, ca, -dz * sa)
     cam.lookAt(0, 1.09, 0)
-    const spread = w * Math.abs(dz) + d * Math.abs(dx),
-      deep = d * Math.abs(dz) + w * Math.abs(dx)
-    const fitWidth = (width * 0.92) / (spread + 0.61)
-    const vertical = 0.948 / (deep * sa + 2.99 * ca + 0.81)
-    const homeScale = Math.min(fitWidth, fitHeight * vertical)
-    const fullScale = Math.min(fitWidth, height * vertical)
+    views ??= fitViews(w, d, width, height, fitHeight)
+    const homeScale = T.MathUtils.lerp(views.normal.home, views.top.home, overheadMix)
+    const fullScale = T.MathUtils.lerp(views.normal.full, views.top.full, overheadMix)
     // Keep the previous maximum magnification even when the initial view is smaller.
     const scale =
       (zoom <= 1 ? zoom * homeScale : T.MathUtils.lerp(homeScale, 3 * fullScale, (zoom - 1) / 2)) *
@@ -306,6 +326,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   }
   return {
     update(next: Frame) {
+      if (f && f.index !== next.index) views = undefined
       if (f && (f.index !== next.index || f.furniture !== next.furniture)) {
         world.remove(house.root)
         dispose(house.root)
@@ -334,16 +355,9 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       request()
     },
     control(a: Action) {
-      if (a === 'reset') {
-        dest = initial()
-        onTop(false)
-      } else if (a === 'top') {
-        const top = dest.pitch < 1.57
-        dest = initial()
-        if (top) {
-          dest.pitch = Math.PI / 2
-          dest.angle = 0
-        }
+      if (a === 'reset' || a === 'top') {
+        const top = a === 'top' && dest.pitch !== Math.PI / 2
+        dest = { ...(top ? overhead : initial) }
         onTop(top)
       } else dest.zoom = clamp(dest.zoom * (a === 'in' ? 1.2 : 1 / 1.2), 0.62, 3)
       request()
