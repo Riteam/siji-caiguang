@@ -278,6 +278,28 @@ aside {
 }
 .viewer canvas {
   cursor: grab;
+  /* Fade only the model, so the current sky shows through behind the controls. */
+  --upper-edge: min(36%, calc(var(--head) + var(--arc)));
+  --lower-edge: max(64%, calc(100% - var(--base)));
+  --fade: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 12%),
+    rgb(0 0 0 / 24%) calc(var(--upper-edge) * 0.58),
+    rgb(0 0 0 / 34%) calc(var(--upper-edge) - 25px),
+    rgb(0 0 0 / 52%) calc(var(--upper-edge) - 9px),
+    rgb(0 0 0 / 86%) calc(var(--upper-edge) + 12px),
+    rgb(0 0 0 / 97%) calc(var(--upper-edge) + 24px),
+    #000 calc(var(--upper-edge) + 36px),
+    #000 calc(var(--lower-edge) - 36px),
+    rgb(0 0 0 / 97%) calc(var(--lower-edge) - 24px),
+    rgb(0 0 0 / 86%) calc(var(--lower-edge) - 12px),
+    rgb(0 0 0 / 52%) calc(var(--lower-edge) + 9px),
+    rgb(0 0 0 / 34%) calc(var(--lower-edge) + 25px),
+    rgb(0 0 0 / 24%) calc(100% - var(--base) * 0.42),
+    rgb(0 0 0 / 12%)
+  );
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 .viewer canvas:active {
   cursor: grabbing;

@@ -30,6 +30,10 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   const post = shading(renderer)
   const canvas = renderer.domElement
   host.prepend(canvas)
+  const season = host.parentElement!.querySelector<HTMLElement>('.season')!
+  const daily = host.parentElement!.querySelector<HTMLElement>('.daily')!
+  let fitHeight = 0,
+    centerOffset = 0
   let house = model(3, true),
     f: Frame,
     angle = 0.655,
@@ -172,6 +176,12 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       width = nextWidth
       height = nextHeight
       renderer.setSize(width, height, false)
+      // Reserve space in the default camera framing, never in the drawing buffer.
+      const desktop = width > 760 && (height > 520 || matchMedia('(pointer: fine)').matches)
+      const top = desktop ? season.offsetTop + season.offsetHeight : 0
+      const bottom = desktop ? daily.offsetTop : height
+      fitHeight = bottom > top ? bottom - top : height
+      centerOffset = bottom > top ? (top + bottom - height) / 2 : 0
     }
     const dt = clamp(ms - prev, 1, 40)
     prev = ms
@@ -199,14 +209,18 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     cam.lookAt(0, 1.09, 0)
     const spread = w * Math.abs(dz) + d * Math.abs(dx),
       deep = d * Math.abs(dz) + w * Math.abs(dx)
+    const fitWidth = (width * 0.92) / (spread + 0.61)
+    const vertical = 0.948 / (deep * sa + 2.99 * ca + 0.81)
+    const homeScale = Math.min(fitWidth, fitHeight * vertical)
+    const fullScale = Math.min(fitWidth, height * vertical)
+    // Keep the previous maximum magnification even when the initial view is smaller.
     const scale =
-      zoom *
-      Math.min((width * 0.92) / (spread + 0.61), (height * 0.948) / (deep * sa + 2.99 * ca + 0.81)) *
+      (zoom <= 1 ? zoom * homeScale : T.MathUtils.lerp(homeScale, 3 * fullScale, (zoom - 1) / 2)) *
       (f.details && f.layers[0] ? 0.84 : 1)
     cam.left = (-width / 2 - panX) / scale
     cam.right = (width / 2 - panX) / scale
-    cam.top = (height / 2 + panY) / scale
-    cam.bottom = (-height / 2 + panY) / scale
+    cam.top = (height / 2 + panY + centerOffset) / scale
+    cam.bottom = (-height / 2 + panY + centerOffset) / scale
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     for (const c of cuts) {
