@@ -346,7 +346,8 @@ aside {
 }
 .timeText b {
   font-family: 'Segoe UI', Arial, sans-serif;
-  font-weight: 500;
+  /* Segoe UI Semibold 的数字宽度在启用 tabular-nums 后仍有差异。 */
+  font-weight: 400;
   font-size: clamp(35px, 4.55dvh, 51px);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.036em;
