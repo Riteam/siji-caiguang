@@ -1,5 +1,9 @@
 # 四季采光
 
+[打开网页版](https://riteam.github.io/siji-caiguang/) · [查看部署记录](https://github.com/Riteam/siji-caiguang/actions/workflows/pages.yml)
+
+每次推送到 `main` 后，GitHub Actions 自动运行测试和构建。两者通过后，GitHub Pages 发布 `dist` 中的静态网页。
+
 观察住宅中一天和一年里的阳光。用 React、TypeScript 和 Three.js 实现，支持手机与电脑浏览器。计算和渲染在浏览器内完成。
 
 ![杭州 · 冬至上午的三室两厅](docs/preview.png)
