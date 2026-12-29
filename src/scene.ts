@@ -162,7 +162,17 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   }
   function draw(ms: number) {
     raf = 0
-    if (!f || !width || !height) return
+    if (!f) return
+    const nextWidth = host.clientWidth
+    const nextHeight = host.clientHeight
+    if (!nextWidth || !nextHeight) return
+    // setSize clears the WebGL buffer. Resize only in the frame that repaints it,
+    // never in a ResizeObserver callback between rendering and browser paint.
+    if (nextWidth !== width || nextHeight !== height) {
+      width = nextWidth
+      height = nextHeight
+      renderer.setSize(width, height, false)
+    }
     const dt = clamp(ms - prev, 1, 40)
     prev = ms
     let moving = false
@@ -211,14 +221,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     drawInfo()
     if (moving) request()
   }
-  const resize = new ResizeObserver(() => {
-    width = host.clientWidth
-    height = host.clientHeight
-    if (width && height) {
-      renderer.setSize(width, height, false)
-      request()
-    }
-  })
+  const resize = new ResizeObserver(request)
   resize.observe(host)
   const pointers = new Map<number, { x: number; y: number }>()
   let drag = false,
