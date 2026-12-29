@@ -265,12 +265,7 @@ aside {
 }
 .viewer {
   position: absolute;
-  inset: calc(var(--head) + var(--arc) - 2px) 0 var(--base);
-  transition:
-    left 0.32s,
-    right 0.32s,
-    top 0.32s,
-    bottom 0.32s;
+  inset: 0;
 }
 .viewer canvas,
 .overlay {
@@ -639,9 +634,6 @@ select {
   background: #58442f08;
   backdrop-filter: none;
 }
-.editing .viewer {
-  right: 420px;
-}
 .editing .camera,
 .editing aside {
   display: none;
@@ -677,9 +669,6 @@ select {
   }
   .plain {
     padding: 0 8px;
-  }
-  .analysing .viewer {
-    left: 11%;
   }
   aside {
     left: 2vw;
@@ -776,13 +765,6 @@ select {
   .camera .zoom {
     display: none;
   }
-  .viewer {
-    bottom: calc(var(--base) + 37px);
-  }
-  .analysing .viewer {
-    top: calc(var(--head) + var(--arc) + 63px);
-    left: 0;
-  }
   aside {
     top: calc(var(--head) + var(--arc) + 12px);
     left: 50%;
@@ -820,9 +802,6 @@ select {
   }
   .editing dialog {
     max-height: 55dvh;
-  }
-  .editing .viewer {
-    inset: 55px 0 55dvh;
   }
   .editing .season,
   .editing .daily {
@@ -907,9 +886,6 @@ select {
     transform: translateY(50%);
     flex-direction: column;
   }
-  .viewer {
-    bottom: var(--base);
-  }
   .hour span {
     top: 5px;
     font-size: 10px;
@@ -919,9 +895,6 @@ select {
     margin: 0 0 0 auto;
     max-height: 100%;
     border-radius: 0;
-  }
-  .editing .viewer {
-    inset: 50px 42% 5px 0;
   }
   .editing .season,
   .editing .daily {
@@ -1051,9 +1024,6 @@ select {
   .season {
     top: calc(var(--head) + 8px);
   }
-  .viewer {
-    top: calc(var(--head) + var(--arc) + 14px);
-  }
 }
 @media (min-width: 761px) {
   .editing header {
@@ -1079,9 +1049,6 @@ pre {
 @media (orientation: portrait) and (max-height: 800px) {
   .editing dialog {
     max-height: 58dvh;
-  }
-  .editing .viewer {
-    bottom: 58dvh;
   }
 }
 @media (max-width: 355px) {
