@@ -40,6 +40,7 @@ function App() {
   const [details, setDetails] = useState(false),
     [layers, setLayers] = useState([true, true, true, true, true])
   const [lamps, setLamps] = useState(true),
+    [showBearing, setShowBearing] = useState(true),
     [top, setTop] = useState(false),
     [panel, setPanel] = useState<Panel>()
   const [playing, play] = useState<Mode>(),
@@ -106,9 +107,10 @@ function App() {
     const id = setTimeout(() => notice(''), 3500)
     return () => clearTimeout(id)
   }, [info])
+  const editing = panel === 'house'
   useEffect(() => {
-    engine.current?.update({ ...home, day, place, sun, details, lamps, layers })
-  }, [home, day, time, place, details, lamps, layers])
+    engine.current?.update({ ...home, day, place, sun, details, lamps, layers, editing, showBearing })
+  }, [home, day, time, place, details, lamps, layers, editing, showBearing])
   useEffect(() => {
     if (!playing) return
     const lower = playing === 'season' || !lightOnly ? 0 : rise,
@@ -164,7 +166,7 @@ function App() {
     <main
       style={{ backgroundColor: bg }}
       className={
-        (dark ? 'dark ' : '') + (panel === 'house' ? 'editing ' : '') + (details ? 'analysing' : '')
+        (dark ? 'dark ' : '') + (editing ? 'editing ' : '') + (details ? 'analysing' : '')
       }
     >
       <header>
@@ -310,6 +312,7 @@ function App() {
           {panel === 'options' && (
             <>
               <Switch label="入夜自动开灯" value={lamps} set={setLamps} />
+              <Switch label="显示房屋朝向" value={showBearing} set={setShowBearing} />
               <Switch label="采光详情" value={details} set={setDetails} />
               <button className="row" onClick={() => open('layers')}>
                 自定义采光图层

@@ -12,7 +12,7 @@ export const province = (p: Place) => ids.get(p.id.slice(0, 2) + '0000')!
 export const city = (p: Place) => ids.get(p.id.slice(0, 4) + '00') || province(p)
 export const label = (p: Place) =>
   [...new Set([city(p).name, p.name])].join(' · ').replace(/市(?= · |$)/, '')
-export const fallback = ids.get('330106')!
+export const fallback = ids.get('440300')!
 export const hot = [
   '110000',
   '310000',

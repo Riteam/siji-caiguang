@@ -151,7 +151,7 @@ export function House({ home, set, done }: { home: Home; set: (v: Home) => void;
     set({ ...home, bearing: Math.abs(raw - snap) <= 3 ? snap % 360 : raw })
   }
   return (
-    <>
+    <div className="houseForm">
       <div className="homes">
         {names.map((name, i) => {
           const { w, d, walls } = plan(i)
@@ -228,7 +228,7 @@ export function House({ home, set, done }: { home: Home; set: (v: Home) => void;
         <Check size={16} />
         完成
       </button>
-    </>
+    </div>
   )
 }
 const notes = [

@@ -1,9 +1,10 @@
 import { shading } from './shading.ts'
 import * as T from 'three'
 import { dispose, model } from './model.ts'
-import { clamp, rad, solar, daylight, type Place, type Sun } from './solar.ts'
+import { clamp, facing, rad, solar, daylight, type Place, type Sun } from './solar.ts'
 import { reach } from './plans.ts'
 export type Frame = {
+  editing: boolean
   index: number
   furniture: boolean
   mirror: boolean
@@ -12,6 +13,7 @@ export type Frame = {
   place: Place
   sun: Sun
   lamps: boolean
+  showBearing: boolean
   details: boolean
   layers: boolean[]
 }
@@ -19,21 +21,61 @@ export type Action = 'top' | 'reset' | 'in' | 'out'
 const initial = { angle: 0.655, pitch: 0.8, zoom: 1, x: 0, y: 0, overhead: 0 }
 const overhead = { ...initial, angle: 0, pitch: Math.PI / 2, overhead: 1 }
 
-// Fit the two preset views only. Live orbit angles must never change pixels per metre.
-function fitViews(w: number, d: number, width: number, height: number, fitHeight: number) {
-  function fit({ angle, pitch }: typeof initial) {
-    const dx = Math.abs(Math.sin(angle))
-    const dz = Math.abs(Math.cos(angle))
-    const spread = w * dz + d * dx
-    const deep = d * dz + w * dx
-    const fitWidth = (width * 0.92) / (spread + 0.61)
-    const vertical = 0.948 / (deep * Math.sin(pitch) + 2.99 * Math.cos(pitch) + 0.81)
-    return {
-      home: Math.min(fitWidth, fitHeight * vertical),
-      full: Math.min(fitWidth, height * vertical),
-    }
+function fitView(
+  w: number, d: number, width: number, height: number, fitHeight: number,
+  { angle, pitch }: Pick<typeof initial, 'angle' | 'pitch'>,
+) {
+  const dx = Math.abs(Math.sin(angle))
+  const dz = Math.abs(Math.cos(angle))
+  const spread = w * dz + d * dx
+  const deep = d * dz + w * dx
+  const fitWidth = (width * 0.92) / (spread + 0.61)
+  const vertical = 0.948 / (deep * Math.sin(pitch) + 2.99 * Math.cos(pitch) + 0.81)
+  return {
+    home: Math.min(fitWidth, fitHeight * vertical),
+    full: Math.min(fitWidth, height * vertical),
   }
-  return { normal: fit(initial), top: fit(overhead) }
+}
+
+// Keep the scale stable during free orbit outside the settings preview.
+function fitViews(w: number, d: number, width: number, height: number, fitHeight: number, pointerSpace: number) {
+  return {
+    normal: fitView(w, d, width, height, fitHeight, initial),
+    top: fitView(w, d, width, height, Math.max(1, fitHeight - pointerSpace), overhead),
+  }
+}
+
+const pointerGap = 6
+
+// A single ground decal, including the lettering, so depth testing and orbit work as for the floor.
+function groundPointer() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 768
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')!
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
+  mesh.rotation.x = -Math.PI / 2
+  mesh.renderOrder = 1
+  const pointer = new Path2D('M384 189 L314 34 L384 77 L454 34 Z')
+  function paint(frame: Frame) {
+    const dark = frame.sun.alt < -4
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = dark ? '#ffbe61' : '#cf8726'
+    ctx.fill(pointer)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '600 110px "Microsoft YaHei", sans-serif'
+    ctx.fillStyle = dark ? '#ffda98' : '#935a19'
+    const angle = frame.editing ? ' · ' + frame.bearing + '°' : ''
+    ctx.fillText(facing(frame.bearing) + angle, 384, 285, 742)
+    map.needsUpdate = true
+  }
+  return { mesh, paint }
 }
 
 export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void) {
@@ -52,6 +94,11 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   host.prepend(canvas)
   const season = host.parentElement!.querySelector<HTMLElement>('.season')!
   const daily = host.parentElement!.querySelector<HTMLElement>('.daily')!
+  const portrait = matchMedia('(orientation: portrait) and (max-width: 760px)')
+  const sidePanel = matchMedia('(min-width: 761px)')
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let preview = 0
+  let previewTop = 0, previewHeight = 0, previewWidth = 0
   let fitHeight = 0,
     centerOffset = 0
   let house = model(3, true),
@@ -97,7 +144,9 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -0.309
   world.add(ground)
-  const overlay = host.querySelector('svg')!
+  const marker = groundPointer()
+  world.add(marker.mesh)
+  const overlay = host.querySelector('.overlay')!
   const line = (pts: string, color: string, dash = '') =>
     '<polyline points="' +
     pts +
@@ -193,7 +242,8 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     if (!nextWidth || !nextHeight) return
     // setSize clears the WebGL buffer. Resize only in the frame that repaints it,
     // never in a ResizeObserver callback between rendering and browser paint.
-    if (nextWidth !== width || nextHeight !== height) {
+    const resized = nextWidth !== width || nextHeight !== height
+    if (resized) {
       width = nextWidth
       height = nextHeight
       renderer.setSize(width, height, false)
@@ -230,17 +280,57 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     cam.position.set(dx * ca * 43, 1.09 + 43 * sa, dz * ca * 43)
     cam.up.set(-dx * sa, ca, -dz * sa)
     cam.lookAt(0, 1.09, 0)
-    views ??= fitViews(w, d, width, height, fitHeight)
+    const pointerSize = clamp(width * 0.1, 44, 52)
+    const pointerSpace = f.showBearing ? pointerSize + pointerGap : 0
+    views ??= fitViews(w, d, width, height, fitHeight, pointerSpace)
     const homeScale = T.MathUtils.lerp(views.normal.home, views.top.home, overheadMix)
     const fullScale = T.MathUtils.lerp(views.normal.full, views.top.full, overheadMix)
     // Keep the previous maximum magnification even when the initial view is smaller.
-    const scale =
+    const normalScale =
       (zoom <= 1 ? zoom * homeScale : T.MathUtils.lerp(homeScale, 3 * fullScale, (zoom - 1) / 2)) *
       (f.details && f.layers[0] ? 0.84 : 1)
-    cam.left = (-width / 2 - panX) / scale
-    cam.right = (width / 2 - panX) / scale
-    cam.top = (height / 2 + panY + centerOffset) / scale
-    cam.bottom = (-height / 2 + panY + centerOffset) / scale
+    const sheet = f.editing && (portrait.matches || sidePanel.matches)
+      ? host.parentElement!.querySelector('dialog[open]')
+      : null
+    const targetPreview = sheet ? 1 : 0
+    // Measure the final sheet layout without its slide-in transform. Keep it for the return animation.
+    if (sheet && (!preview || resized)) {
+      const main = host.parentElement!
+      if (sidePanel.matches) {
+        previewWidth = sheet.getBoundingClientRect().left
+        previewTop = main.querySelector('header')!.offsetHeight
+        previewHeight = height - previewTop
+      } else {
+        previewWidth = width
+        previewTop = parseFloat(getComputedStyle(main).getPropertyValue('--safe-top')) || 0
+        previewHeight = height - sheet.getBoundingClientRect().height - previewTop
+      }
+    }
+    preview = reducedMotion.matches ? targetPreview : smooth(preview, targetPreview, 95)
+    // At oblique angles the marker fits in the empty corners of the projected plan.
+    const gutter = pointerSpace * (dx ** 6 + dz ** 6)
+    const previewScale = preview
+      ? fitView(w, d, previewWidth - Math.abs(dx) * gutter, height, previewHeight - Math.abs(dz) * sa * gutter, { angle, pitch }).home * 0.96
+      : normalScale
+    const scale = T.MathUtils.lerp(normalScale, previewScale, preview)
+    // Convert CSS pixels to ground units, keeping the decal flat at every zoom level.
+    const length = pointerSize / scale
+    marker.mesh.scale.set(2 * length, length, 1)
+    marker.mesh.position.set(
+      (p.pane.center - w / 2) * sign,
+      ground.position.y,
+      d / 2 + (pointerGap + pointerSize / 2) / scale,
+    )
+    const x = T.MathUtils.lerp(panX, (previewWidth - width + dx * gutter) / 2, preview)
+    const y = T.MathUtils.lerp(
+      panY + centerOffset - pointerSpace * overheadMix / 2,
+      previewTop + (previewHeight - height - dz * sa * gutter) / 2,
+      preview,
+    )
+    cam.left = (-width / 2 - x) / scale
+    cam.right = (width / 2 - x) / scale
+    cam.top = (height / 2 + y) / scale
+    cam.bottom = (-height / 2 + y) / scale
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     for (const c of cuts) {
@@ -326,12 +416,16 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   }
   return {
     update(next: Frame) {
-      if (f && f.index !== next.index) views = undefined
+      if (f && (f.index !== next.index || f.showBearing !== next.showBearing)) views = undefined
+      marker.mesh.visible = next.showBearing
       if (f && (f.index !== next.index || f.furniture !== next.furniture)) {
         world.remove(house.root)
         dispose(house.root)
         house = model(next.index, next.furniture)
         world.add(house.root)
+      }
+      if (!f || next.bearing !== f.bearing || next.editing !== f.editing || (next.sun.alt < -4) !== (f.sun.alt < -4)) {
+        marker.paint(next)
       }
       f = next
       const { w, d } = house.p,
