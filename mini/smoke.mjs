@@ -2,6 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
+const output = path => readFileSync(new URL('./dist/' + path, import.meta.url), 'utf8')
+for (const route of JSON.parse(output('app.json')).pages) {
+  const config = JSON.parse(output(route + '.json'))
+  assert.ok(config && typeof config === 'object' && !Array.isArray(config), route + '.json')
+  for (const ext of ['js', 'wxml', 'wxss']) assert.ok(output(route + '.' + ext).trim(), route + '.' + ext)
+}
+
 let page, toast
 const read = name => readFileSync(new URL('./dist/pages/home/'+name+'.js',import.meta.url),'utf8')
 const scene = {exports:{}}
