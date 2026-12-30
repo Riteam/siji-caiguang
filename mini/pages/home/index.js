@@ -17,10 +17,10 @@ Page({
       return {
         update:frame=>{this.frame=frame;this.paint()},
         control:action=>{
-          if (this.renderer) this.renderer.control(action)
+          if (this._houseScene) this._houseScene.control(action)
           else if (action==='top'||action==='reset') this.start(true)
         },
-        destroy:()=>this.renderer?.destroy()
+        destroy:()=>this._houseScene?.destroy()
       }
     }}),root=>{this.root=root;this.flush()})
   },
@@ -41,8 +41,8 @@ Page({
   start(retry=false) {
     if (!this.ready || !this.settings || this.closed) return
     const token=this.token=(this.token||0)+1
-    this.renderer?.destroy()
-    this.renderer=this.floor=null
+    this._houseScene?.destroy()
+    this._houseScene=this.floor=null
     const flat=!retry && this.data.flat
     this.setData({flat,overlay:''},()=>{
       if (this.closed || token!==this.token) return
@@ -60,7 +60,7 @@ Page({
             this.onTop(true)
           } else {
             const overlay=svg=>this.setData({overlay:svg?image('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+svg+'</svg>'):''})
-            this.renderer=require('./scene.js').create(node,width,height,this.settings,this.onTop,overlay,e=>this.fallback(e))
+            this._houseScene=require('./scene.js').create(node,width,height,this.settings,this.onTop,overlay,e=>this.fallback(e))
             this.onTop(false)
           }
           this.paint()
@@ -77,7 +77,7 @@ Page({
   paint() {
     const f=this.frame
     if (!f || this.hidden) return
-    if (this.renderer) this.renderer.update(f)
+    if (this._houseScene) this._houseScene.update(f)
     if (this.floor) {
       const {ctx,width,height}=this.floor
       ctx.save()
@@ -88,7 +88,7 @@ Page({
   },
   floorTap(){this.settings()},
   orbit(e) {
-    const canvas=this.renderer?.canvas
+    const canvas=this._houseScene?.canvas
     if (canvas) for (const t of e.changedTouches) canvas['onpointer'+pointer[e.type].toLowerCase()]({...t,pointerId:t.identifier,button:0,clientX:t.clientX??t.x,clientY:t.clientY??t.y})
   },
   target(e){return this.nodes.get(Number(e.currentTarget.dataset.id))},

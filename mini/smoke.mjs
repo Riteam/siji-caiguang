@@ -35,6 +35,8 @@ vm.runInNewContext(read('index'),{
 })
 page.setData = (d,done)=>{Object.assign(page.data,d);done?.()}
 const wait = (ms=5)=>new Promise(resolve=>setTimeout(resolve,ms))
+// WeChat supplies a renderer name on Page. The scene must never replace it.
+Object.defineProperty(page,'renderer',{value:'webview',writable:false})
 page.onLoad()
 page.onReady()
 await wait(160)
@@ -88,5 +90,8 @@ assert.match(content(),/暂停一天/)
 page.onHide()
 await wait()
 assert.match(content(),/播放一天/)
+page.onResize()
+assert.ok(page.floor)
 page.onUnload()
+assert.equal(page.renderer,'webview')
 console.log('Shared mobile UI, native controls, timelines and fallback passed')
