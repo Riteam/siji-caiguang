@@ -31,6 +31,10 @@ npm run build
 
 构建得到独立的 `dist/index.html`，包含脚本、样式与坐标数据。用支持 WebGL 2 的现代浏览器打开。部分浏览器会限制本地文件的定位权限，可在 localhost 或 HTTPS 环境运行，也可以手选城市。
 
+## 网页与小程序同步开发
+
+界面、样式和三维引擎由两端共用。运行 `npm run check:both` 验证两端，详见[微信小程序开发指引](mini/README.md)。
+
 ## 项目结构
 
 | 文件 | 职责 |
@@ -39,7 +43,7 @@ npm run build
 | `src/plans.ts` | 户型、墙段、门窗、家具和客厅进深估算 |
 | `src/model.ts` | 几何模型、木纹、视觉墙体与独立遮光体 |
 | `src/scene.ts`、`src/shading.ts` | 正交相机、阴影、接触明暗、手势和辅助线 |
-| `src/Timelines.tsx`、`src/main.tsx` | 双时间轴、互斥播放、界面状态 |
+| `src/Timelines.tsx`、`src/App.tsx` | 双时间轴、互斥播放、界面状态 |
 | `src/locations.ts`、`src/Panels.tsx` | 地区选择、定位、房屋设置和科普 |
 | `tests/solar.test.mjs` | 太阳位置、节气日期、进深和门窗几何测试 |
 

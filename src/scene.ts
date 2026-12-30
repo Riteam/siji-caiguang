@@ -36,10 +36,11 @@ function fitViews(w: number, d: number, width: number, height: number, fitHeight
   return { normal: fit(initial), top: fit(overhead) }
 }
 
-export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void) {
+export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void, canvasNode?: HTMLCanvasElement, onError?: (error: unknown) => void) {
   const world = new T.Scene(),
     cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160)
   const renderer = new T.WebGLRenderer({
+    canvas: canvasNode,
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
@@ -49,7 +50,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const post = shading(renderer)
   const canvas = renderer.domElement
-  host.prepend(canvas)
+  if (!canvasNode) host.prepend(canvas)
   const season = host.parentElement!.querySelector<HTMLElement>('.season')!
   const daily = host.parentElement!.querySelector<HTMLElement>('.daily')!
   let fitHeight = 0,
@@ -183,7 +184,9 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   let raf = 0,
     prev = 0
   function request() {
-    if (!raf) raf = requestAnimationFrame(draw)
+    if (!raf) raf = requestAnimationFrame(onError ? ms => {
+      try { draw(ms) } catch (error) { onError(error) }
+    } : draw)
   }
   function draw(ms: number) {
     raf = 0

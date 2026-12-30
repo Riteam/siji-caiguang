@@ -7,13 +7,17 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build:mini": "node mini/build.mjs",
-    "test:mini": "node mini/smoke.mjs"
+    "test:mini": "node mini/smoke.mjs",
+    "check:both": "npm test && npm run build && npm run build:mini && npm run test:mini",
+    "dev:mini": "node --watch-path=src --watch-path=mini/pages --watch-path=mini/graphics.js --watch-path=mini/scene.js --watch-path=mini/host.js --watch-path=mini/view.js --watch-path=mini/build.mjs --watch-path=mini/light.mjs --watch-path=mini/app.js --watch-path=mini/app.json mini/build.mjs"
   },
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "lucide-react": "^1.96.0",
     "lunar-typescript": "^1.9.0",
+    "postcss": "^8.5.35",
+    "preact": "^10.29.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "suncalc": "^1.9.0",

@@ -1,33 +1,21 @@
-<view class="wrap">
-  <view class="row top">
-    <picker mode="region" bindchange="region">{{location}} ▾</picker>
-    <picker range="{{names}}" value="{{index}}" data-key="index" bindchange="change">{{names[index]}} · {{areas[index]}}㎡ ▾</picker>
-  </view>
-  <view class="scene">
-    <view class="row"><text class="time">{{time}}</text><text>{{date}} · {{term}}</text><text class="now" bindtap="today">回到现在</text></view>
-    <canvas wx:if="{{three}}" id="house" type="webgl" bindtouchstart="begin" catchtouchmove="drag"></canvas>
-    <canvas wx:else id="floor" type="2d"></canvas>
-    <view class="row legend"><text>{{three ? "拖动旋转" : "黄色直射 · 青线为窗"}}</text><text class="mode" bindtap="switchMode">{{three ? "看平面" : "看 3D"}}</text><text>{{three ? "" : "↓ "}}客厅朝{{direction}} {{bearing}}°</text></view>
-  </view>
-  <view class="metrics row">
-    <view>日出<view>{{rise}}</view></view><view>日落<view>{{set}}</view></view>
-    <view>太阳高度<view>{{altitude}}°</view></view><view>空房进深<view>{{depth}}</view></view>
-  </view>
-  <view class="controls">
-    <view class="row"><picker range="{{terms}}" range-key="name" bindchange="season">{{term}} ▾</picker>
-      <slider min="0" max="{{days}}" value="{{day}}" data-key="day" bindchange="change" bindchanging="change" activeColor="#d79236" block-size="18"/>
-      <text class="play" data-key="day" bindtap="play">{{playing==='day'?'暂停':'播全年'}}</text></view>
-    <view class="row"><text>{{time}}</text>
-      <slider min="0" max="1439" value="{{minute}}" data-key="minute" bindchange="change" bindchanging="change" activeColor="#d79236" block-size="18"/>
-      <text class="play" data-key="minute" bindtap="play">{{playing==='minute'?'暂停':'播一天'}}</text></view>
-    <view class="row"><text>朝{{direction}}</text>
-      <slider min="0" max="359" value="{{bearing}}" data-key="bearing" bindchange="change" bindchanging="change" activeColor="#36736a" block-size="18"/>
-      <text>{{bearing}}°</text></view>
-    <view class="row options">
-      <text bindtap="toggle" data-key="mirror">{{mirror?'✓ ':''}}镜像户型</text>
-      <text bindtap="toggle" data-key="furnished">{{furnished?'✓ ':''}}显示家具</text>
-      <text>太阳方位 {{azimuth}}°</text>
+<!-- The build expands this one native node template to bounded depths. -->
+<template name="level0">
+  <block wx:for="{{nodes}}" wx:key="id" wx:for-item="n">
+    <block wx:if="{{n.tag==='text'}}">{{n.text}}</block>
+    <image wx:elif="{{n.tag==='svg'}}" class="{{n.cls}}" style="{{n.style}}" src="{{n.src}}" mode="scaleToFill"/>
+    <view wx:elif="{{n.tag==='viewer'}}" class="{{n.cls}}">
+      <canvas wx:if="{{flat}}" id="floor" class="surface" type="2d" bindtap="floorTap"/>
+      <canvas wx:else id="house" class="surface" type="webgl" bindtouchstart="orbit" catchtouchmove="orbit" bindtouchend="orbit" bindtouchcancel="orbit"/>
+      <image wx:if="{{overlay}}" class="overlay" src="{{overlay}}" mode="scaleToFill"/>
     </view>
-  </view>
-  <view class="note">北京时间 · 黄色表示空房地面直射范围。进深按客厅主窗估算，未计入家具、周边楼栋和天气影响。</view>
-</view>
+    <picker wx:elif="{{n.tag==='region'}}" mode="region" bindchange="region"><view class="{{n.cls}}"><template is="level1" data="{{nodes:n.children}}"/></view></picker>
+    <picker wx:elif="{{n.tag==='select'}}" class="{{n.cls}}" range="{{n.range}}" value="{{n.value}}" data-id="{{n.id}}" bindchange="change">{{n.range[n.value]}} ▾</picker>
+    <slider wx:elif="{{n.tag==='range'}}" class="{{n.cls}}" min="{{n.min}}" max="{{n.max}}" value="{{n.value}}" block-size="16" activeColor="#bc843e" data-id="{{n.id}}" bindchanging="change" bindchange="change"/>
+    <input wx:elif="{{n.tag==='input'}}" class="{{n.cls}}" placeholder="{{n.placeholder}}" value="{{n.value}}" data-id="{{n.id}}" bindinput="change"/>
+    <view wx:elif="{{n.tag==='dialog'}}" class="scrim" data-id="{{n.id}}" bindtap="dismiss">
+      <view class="{{n.cls}}" catchtap="ignore"><template is="level1" data="{{nodes:n.children,flat:flat,overlay:overlay}}"/></view>
+    </view>
+    <view wx:elif="{{n.drag}}" class="{{n.cls}} drag" id="d{{n.id}}" data-id="{{n.id}}" bindtouchstart="track" catchtouchmove="track" bindtouchend="track" bindtouchcancel="track"><template is="level1" data="{{nodes:n.children,flat:flat,overlay:overlay}}"/></view>
+    <view wx:else class="{{n.cls}}" style="{{n.style}}" aria-label="{{n.label}}" data-id="{{n.id}}" bindtap="tap"><template is="level1" data="{{nodes:n.children,flat:flat,overlay:overlay}}"/></view>
+  </block>
+</template>

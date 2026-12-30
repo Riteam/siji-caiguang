@@ -1,127 +1,135 @@
-import { solar, daylight, days, terms, clock, dateLabel, facing, currentDay, nowBJ } from '../../../src/solar.ts'
-import { plan, names, areas, reach } from '../../../src/plans.ts'
-import { fallback, ids, label } from '../../../src/locations.ts'
+import { App } from '../../../src/App.tsx'
+import { ids } from '../../../src/locations.ts'
+import { plan } from '../../../src/plans.ts'
 import { draw } from '../../light.mjs'
+import { mount, h } from '../../host.js'
+import { serialize, diff, image } from '../../view.js'
 
+const pointer = {touchstart:'Down',touchmove:'Move',touchend:'Up',touchcancel:'Cancel'}
 Page({
-  data: {
-    three: false, day: 0, days, minute: 630, bearing: 180, index: 3, names, areas, terms: terms.slice(0,24),
-    mirror: false, furnished: true, playing: '', location: label(fallback)
-  },
+  data:{tree:[],flat:false,overlay:''},
   onLoad() {
-    this.place = fallback
-    this.update()
+    this.measure()
+    this.unmount=mount(h(App,{autoLocate:false,registerPicker:choose=>{this.choose=choose},scene:(_,settings,onTop)=>{
+      this.settings=settings
+      this.onTop=onTop
+      this.start()
+      return {
+        update:frame=>{this.frame=frame;this.paint()},
+        control:action=>{
+          if (this.renderer) this.renderer.control(action)
+          else if (action==='top'||action==='reset') this.start(true)
+        },
+        destroy:()=>this.renderer?.destroy()
+      }
+    }}),root=>{this.root=root;this.flush()})
   },
-  onReady() { this.resize() },
-  onResize() { this.resize() },
-  switchMode() {
-    this.stop()
-    this.cleanup()
-    this.setData({three:!this.data.three},()=>this.resize())
+  measure() {
+    const info=wx.getWindowInfo()
+    const top=wx.getMenuButtonBoundingClientRect()?.bottom || (info.statusBarHeight||0)+40
+    this.insets='--safe-top:'+top+'px;--safe-bottom:'+Math.max(0,info.screenHeight-(info.safeArea?.bottom||info.screenHeight))+'px'
   },
-  cleanup() {
-    this.viewport = null
-    this.requestId = (this.requestId || 0)+1
-    const scene = this.scene
-    this.scene = null
-    scene?.close()
+  flush() {
+    const tree=serialize(this,this.root)
+    const patch={}
+    diff(this.tree,tree,'tree',patch)
+    this.tree=tree
+    if (Object.keys(patch).length) this.setData(patch)
   },
-  fallback(error) {
-    console.warn('3D unavailable',error)
-    this.switchMode()
-    wx.showToast({title:'3D 不可用，已切回平面',icon:'none'})
-  },
-  begin(e) { this.last = e.touches[0] },
-  drag(e) {
-    const pt = e.touches[0]
-    if (this.scene && this.last) this.scene.rotate(pt.clientX-this.last.clientX,pt.clientY-this.last.clientY)
-    this.last = pt
-  },
-  resize() {
-    this.cleanup()
-    const id = this.requestId
-    if (this.data.three) {
-      wx.createSelectorQuery().in(this).select('#house').fields({node:true,size:true}).exec(([res])=>{
-        if (id !== this.requestId) return
+  onReady() {this.ready=true;this.start()},
+  onResize() {this.measure();if(this.root)this.flush();this.start()},
+  start(retry=false) {
+    if (!this.ready || !this.settings || this.closed) return
+    const token=this.token=(this.token||0)+1
+    this.renderer?.destroy()
+    this.renderer=this.floor=null
+    const flat=!retry && this.data.flat
+    this.setData({flat,overlay:''},()=>{
+      if (this.closed || token!==this.token) return
+      wx.createSelectorQuery().in(this).select(flat?'#floor':'#house').fields({node:true,size:true}).exec(([res])=>{
+        if (this.closed || token!==this.token) return
         try {
-          const {node,width,height} = res
-          this.scene = require('./scene.js').create(node,width,height,Math.min(2,wx.getWindowInfo().pixelRatio))
-          this.update()
-        } catch (error) { this.fallback(error) }
+          const {node,width,height}=res
+          if (flat) {
+            const ratio=Math.min(2,wx.getWindowInfo().pixelRatio)
+            node.width=width*ratio
+            node.height=height*ratio
+            const ctx=node.getContext('2d')
+            ctx.scale(ratio,ratio)
+            this.floor={ctx,width,height}
+            this.onTop(true)
+          } else {
+            const overlay=svg=>this.setData({overlay:svg?image('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+svg+'</svg>'):''})
+            this.renderer=require('./scene.js').create(node,width,height,this.settings,this.onTop,overlay,e=>this.fallback(e))
+            this.onTop(false)
+          }
+          this.paint()
+        } catch(e) {this.fallback(e)}
       })
-      return
-    }
-    wx.createSelectorQuery().in(this).select('#floor').fields({node:true,size:true}).exec(([res])=>{
-      if (id !== this.requestId) return
-      if (!res || !res.node) return wx.showToast({title:'请升级微信以显示户型',icon:'none'})
-      const {node,width,height} = res
-      const ratio = Math.min(3,wx.getWindowInfo().pixelRatio)
-      node.width = width*ratio
-      node.height = height*ratio
-      const ctx = node.getContext('2d')
-      ctx.scale(ratio,ratio)
-      this.viewport = {ctx,width,height}
-      this.update()
     })
   },
-  update(change = {}) {
-    const {day,minute,bearing,index,mirror,furnished} = {...this.data,...change}
-    const p = plan(index)
-    const sun = solar(day,minute,this.place,bearing)
-    const span = daylight(day,this.place)
-    const depth = reach(p,sun,mirror)
-    const term = terms.filter(t=>t.day<=day).pop()
-    this.setData({...change, location:label(this.place), date:dateLabel(day), time:clock(minute),
-      term:term.name, direction:facing(bearing), rise:clock(span.rise), set:clock(span.set),
-      altitude:sun.alt.toFixed(1), azimuth:Math.round(sun.az)%360,
-      depth:depth ? depth.depth.toFixed(2)+' m' : '无直射'})
-    if (this.scene) {
-      try { this.scene.update(index,furnished,mirror,sun) }
-      catch (error) { this.fallback(error) }
-    }
-    if (this.viewport) {
-      const {ctx,width,height} = this.viewport
-      draw(ctx,width,height,p,sun,mirror,furnished)
+  fallback(e) {
+    console.warn(e)
+    if (this.data.flat) return wx.showToast({title:'画布初始化失败',icon:'none'})
+    wx.showToast({title:'当前设备使用平面视图',icon:'none'})
+    this.setData({flat:true},()=>this.start())
+  },
+  paint() {
+    const f=this.frame
+    if (!f || this.hidden) return
+    if (this.renderer) this.renderer.update(f)
+    if (this.floor) {
+      const {ctx,width,height}=this.floor
+      ctx.save()
+      ctx.translate(0,height*.25)
+      draw(ctx,width,height*.47,plan(f.index),f.sun,f.mirror,f.furniture)
+      ctx.restore()
     }
   },
+  floorTap(){this.settings()},
+  orbit(e) {
+    const canvas=this.renderer?.canvas
+    if (canvas) for (const t of e.changedTouches) canvas['onpointer'+pointer[e.type].toLowerCase()]({...t,pointerId:t.identifier,button:0,clientX:t.clientX??t.x,clientY:t.clientY??t.y})
+  },
+  target(e){return this.nodes.get(Number(e.currentTarget.dataset.id))},
+  tap(e) {
+    const node=this.target(e)
+    if (!node) return
+    if (node.localName==='summary') {this.expanded=!this.expanded;this.flush()}
+    else node.payload.onClick?.({currentTarget:node,target:node})
+  },
+  dismiss(e){this.tap(e)},
+  ignore(){},
   region(e) {
-    const place = ids.get(e.detail.code[2]) || ids.get(e.detail.code[1])
-    if (!place) return wx.showToast({title:'暂缺该地区坐标',icon:'none'})
-    this.place = place
-    this.update()
+    const codes=e.detail.code
+    const city=ids.get(codes[2]) || ids.get(codes[1])
+    if (city) this.choose(city)
+    else wx.showToast({title:'暂缺该地区坐标',icon:'none'})
   },
   change(e) {
-    this.stop()
-    const key = e.currentTarget.dataset.key
-    this.update({[key]:Number(e.detail.value)})
+    const node=this.target(e)
+    const value=e.detail.value
+    node.payload.onChange({target:{value:node.localName==='select'?node.childNodes[value].payload.value:value}})
   },
-  toggle(e) {
-    const key = e.currentTarget.dataset.key
-    this.update({[key]:!this.data[key]})
+  track(e) {
+    const node=this.target(e)
+    if (!node) return
+    const t=e.changedTouches[0]
+    const fire=()=>node.payload['onPointer'+pointer[e.type]]?.({currentTarget:node,pointerId:t.identifier,clientX:t.clientX,clientY:t.clientY})
+    if (e.type==='touchstart') {
+      node.pending=[fire]
+      wx.createSelectorQuery().in(this).select('#d'+node.id).boundingClientRect(rect=>{
+        node.rect=rect
+        if (rect) node.pending?.forEach(fn=>fn())
+        node.pending=null
+      }).exec()
+    } else if (node.pending) node.pending.push(fire)
+    else if (node.rect) fire()
   },
-  today() {
-    this.stop()
-    const d = nowBJ()
-    this.update({day:currentDay(d),minute:d.getUTCHours()*60+d.getUTCMinutes()})
+  onHide() {
+    this.hidden=true
+    for (const n of this.nodes?.values()||[]) if (n.payload.className==='play playing') n.payload.onClick()
   },
-  season(e) {
-    this.stop()
-    this.update({day:terms[e.detail.value].day})
-  },
-  play(e) {
-    const key = e.currentTarget.dataset.key
-    const pause = key === this.data.playing
-    this.stop()
-    if (pause) return
-    this.setData({playing:key})
-    this.timer = setInterval(()=>{
-      this.update(key === 'day' ? {day:(this.data.day+1)%(days+1)} : {minute:(this.data.minute+10)%1440})
-    },150)
-  },
-  stop() {
-    clearInterval(this.timer)
-    if (this.data.playing) this.setData({playing:''})
-  },
-  onHide() { this.stop() },
-  onUnload() { this.stop(); this.cleanup() }
+  onShow(){this.hidden=false;this.paint()},
+  onUnload(){this.closed=true;this.unmount?.()}
 })

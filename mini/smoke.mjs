@@ -12,45 +12,81 @@ for (const route of JSON.parse(output('app.json')).pages) {
 let page, toast
 const read = name => readFileSync(new URL('./dist/pages/home/'+name+'.js',import.meta.url),'utf8')
 const scene = {exports:{}}
-vm.runInNewContext(read('scene'),{module:scene})
-assert.equal(typeof scene.exports.create,'function')
 const wx = {
-  getWindowInfo:()=>({pixelRatio:2}),
+  getWindowInfo:()=>({pixelRatio:2,screenHeight:844,safeArea:{bottom:810}}),
+  getMenuButtonBoundingClientRect:()=>({bottom:76}),
   showToast:({title})=>{toast=title},
   createSelectorQuery() {
     return {
       in(){return this},select(){return this},fields(){return this},
+      boundingClientRect(cb){cb({left:0,top:0,width:320,height:90});return this},
       exec(callback) {
         const ctx = {scale(){},clearRect(){},save(){},translate(){},fillRect(){},restore(){}}
-        callback([{width:320,height:240,node:{getContext:type=>type==='2d'?ctx:null}}])
+        callback?.([{width:390,height:844,node:{getContext:type=>type==='2d'?ctx:null}}])
       }
     }
   }
 }
+const env = {wx,setTimeout,clearTimeout,console:{...console,warn(){}}}
+vm.runInNewContext(read('scene'),{...env,module:scene})
+assert.equal(typeof scene.exports.create,'function')
 vm.runInNewContext(read('index'),{
-  wx,Page:p=>{page=p},require:name=>{assert.equal(name,'./scene.js');return scene.exports},
-  setInterval,clearInterval
+  ...env,Page:p=>{page=p},require:name=>{assert.equal(name,'./scene.js');return scene.exports}
 })
 page.setData = (d,done)=>{Object.assign(page.data,d);done?.()}
+const wait = (ms=5)=>new Promise(resolve=>setTimeout(resolve,ms))
 page.onLoad()
 page.onReady()
-assert.equal(page.data.time,'10:30')
-assert.match(page.data.depth,/^2\.8/)
+await wait(160)
+const nodes=()=>[...page.nodes.values()]
+const find=key=>nodes().find(n=>n.payload['aria-label']===key||n.payload.className===key)
+const event=n=>({currentTarget:{dataset:{id:n.id}}})
+async function tap(key) {
+  const node=find(key)
+  assert.ok(node,key)
+  page.tap(event(node))
+  await wait()
+}
+const content=()=>JSON.stringify(page.tree)
+assert.match(content(),/四季采光/)
+assert.match(content(),/10:30/)
+assert.match(content(),/西湖区/)
+assert.ok(page.floor)
+assert.match(toast,/平面/)
+await tap('房屋设置')
+assert.match(content(),/三室两厅/)
+page.change({...event(find('bearing')),detail:{value:90}})
+await wait()
+assert.equal(find("bearing").payload.value,90)
+await tap('关闭')
+await tap('location')
+assert.match(content(),/热门城市/)
+page.change({...event(nodes().find(n=>n.localName==='input')),detail:{value:'北京'}})
+await wait()
+assert.match(content(),/北京/)
 page.region({detail:{code:['110000','110100','110101']}})
-assert.match(page.data.location,/东城/)
-const event = (key,value)=>({currentTarget:{dataset:{key}},detail:{value}})
-page.change(event('minute',0))
-assert.equal(page.data.depth,'无直射')
-page.season({detail:{value:12}})
-assert.equal(page.data.term,'夏至')
-page.toggle(event('mirror'))
-assert.equal(page.data.mirror,true)
-page.play(event('day'))
+await wait()
+assert.match(content(),/东城/)
+await tap('term')
+assert.match(content(),/二十四节气/)
+await tap('关闭')
+await tap('采光详情')
+assert.match(content(),/太阳正午/)
+await tap('speed')
+assert.match(content(),/循环播放/)
+await tap('关闭')
+await tap('显示设置')
+assert.match(content(),/自定义采光图层/)
+await tap('关闭')
+const rail=find('rail')
+for (const type of ['touchstart','touchend']) page.track({...event(rail),type,changedTouches:[{identifier:1,clientX:160,clientY:20}]})
+await wait()
+assert.match(content(),/12:00/)
+await tap('播放一天')
+await wait(160)
+assert.match(content(),/暂停一天/)
 page.onHide()
-assert.equal(page.data.playing,'')
-page.switchMode()
-assert.equal(page.data.three,false)
-assert.match(toast,/切回平面/)
-assert.ok(page.viewport)
+await wait()
+assert.match(content(),/播放一天/)
 page.onUnload()
-console.log('Mini program page smoke test passed')
+console.log('Shared mobile UI, native controls, timelines and fallback passed')
