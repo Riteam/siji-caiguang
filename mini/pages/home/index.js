@@ -2,6 +2,7 @@ import { App } from '../../../src/App.tsx'
 import { facing } from '../../../src/solar.ts'
 import { ids } from '../../../src/locations.ts'
 import { plan } from '../../../src/plans.ts'
+import { createIntro } from '../../../src/intro.ts'
 import { draw } from '../../light.mjs'
 import { mount, h } from '../../host.js'
 import { serialize, diff, image } from '../../view.js'
@@ -10,6 +11,7 @@ const pointer = {touchstart:'Down',touchmove:'Move',touchend:'Up',touchcancel:'C
 Page({
   data:{tree:[],flat:false,overlay:''},
   onLoad() {
+    this.intro=createIntro()
     this.measure()
     this.unmount=mount(h(App,{autoLocate:false,registerPicker:choose=>{this.choose=choose},scene:(_,settings,onTop)=>{
       this.settings=settings
@@ -67,7 +69,7 @@ Page({
             this.onTop(true)
           } else {
             const overlay=svg=>this.setData({overlay:svg?image('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+svg+'</svg>'):''})
-            this._houseScene=require('./scene.js').create(node,width,height,this.settings,this.onTop,overlay,e=>this.fallback(e))
+            this._houseScene=require('./scene.js').create(node,width,height,this.settings,this.onTop,overlay,e=>this.fallback(e),this.intro)
             this.onTop(false)
           }
           this.paint()
@@ -108,6 +110,7 @@ Page({
       ctx.restore()
     }
   },
+  interrupt(){this.intro.stop()},
   floorTap(){this.settings()},
   orbit(e) {
     const canvas=this._houseScene?.canvas
@@ -150,8 +153,9 @@ Page({
   },
   onHide() {
     this.hidden=true
+    this.intro.paused=true
     for (const n of this.nodes?.values()||[]) if (n.payload.className==='play playing') n.payload.onClick()
   },
-  onShow(){this.hidden=false;this.paint()},
+  onShow(){this.hidden=false;this.intro.paused=false;this.paint()},
   onUnload(){this.closed=true;this.unmount?.()}
 })

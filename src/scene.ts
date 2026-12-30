@@ -1,4 +1,5 @@
 import { shading } from './shading.ts'
+import { createIntro } from './intro.ts'
 import * as T from 'three'
 import { dispose, model } from './model.ts'
 import { clamp, facing, rad, solar, daylight, type Place, type Sun } from './solar.ts'
@@ -14,6 +15,7 @@ export type Frame = {
   sun: Sun
   lamps: boolean
   showBearing: boolean
+  autoLowerInterior: boolean
   previewRect?: { top: number; height: number; width: number }
   details: boolean
   layers: boolean[]
@@ -84,7 +86,10 @@ function groundPointer() {
   return { mesh, paint }
 }
 
-export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void, canvasNode?: HTMLCanvasElement, onError?: (error: unknown) => void) {
+export function scene(
+  host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void,
+  canvasNode?: HTMLCanvasElement, onError?: (error: unknown) => void, intro = createIntro(),
+) {
   const world = new T.Scene(),
     cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160)
   const renderer = new T.WebGLRenderer({
@@ -104,6 +109,16 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   const portrait = matchMedia('(orientation: portrait) and (max-width: 760px)')
   const sidePanel = matchMedia('(min-width: 761px)')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const input = canvasNode ? null : new AbortController()
+  if (input) {
+    const interrupt = () => {
+      intro.stop()
+      input.abort()
+    }
+    for (const event of ['pointerdown', 'wheel', 'keydown', 'click', 'input'])
+      window.addEventListener(event, interrupt, { capture: true, passive: true, signal: input.signal })
+  }
+  let introScale = 1
   let preview = 0
   let previewTop = 0, previewHeight = 0, previewWidth = 0
   let fitHeight = 0,
@@ -237,7 +252,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     overlay.innerHTML = html
   }
   let raf = 0,
-    prev = 0
+    prev: number | undefined
   function request() {
     if (!raf) raf = requestAnimationFrame(onError ? ms => {
       try { draw(ms) } catch (error) { onError(error) }
@@ -245,7 +260,13 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   }
   function draw(ms: number) {
     raf = 0
-    if (!f) return
+    if (!f || intro.paused) return
+    if (reducedMotion.matches) intro.stop()
+    // Limit sustained idle rendering to about 30 fps. Input bypasses this limit.
+    if (intro.rotating && prev !== undefined && ms - prev < 32) {
+      request()
+      return
+    }
     const nextWidth = host.clientWidth
     const nextHeight = host.clientHeight
     if (!nextWidth || !nextHeight) return
@@ -264,7 +285,8 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       centerOffset = bottom > top ? (top + bottom - height) / 2 : 0
       views = undefined
     }
-    const dt = clamp(ms - prev, 1, 40)
+    const elapsed = prev === undefined ? 0 : Math.max(0, ms - prev)
+    const dt = clamp(elapsed, 1, 40)
     prev = ms
     let moving = false
     function smooth(a: number, b: number, speed = 58) {
@@ -272,7 +294,15 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       moving = true
       return b + (a - b) * Math.exp(-dt / speed)
     }
-    angle = smooth(angle, dest.angle)
+    const motion = intro.advance(Math.min(elapsed, 80))
+    if (motion) {
+      introScale = motion.scale
+      angle = dest.angle = initial.angle + motion.angle
+      moving = true
+    } else {
+      introScale = reducedMotion.matches ? 1 : smooth(introScale, 1)
+      angle = smooth(angle, dest.angle)
+    }
     pitch = smooth(pitch, dest.pitch)
     zoom = smooth(zoom, dest.zoom)
     overheadMix = smooth(overheadMix, dest.overhead)
@@ -325,7 +355,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     const previewScale = preview
       ? fitView(w, d, previewWidth - Math.abs(dx) * gutter, height, previewHeight - Math.abs(dz) * sa * gutter, { angle, pitch }).home * 0.96
       : normalScale
-    const scale = T.MathUtils.lerp(normalScale, previewScale, preview)
+    const scale = T.MathUtils.lerp(normalScale * introScale, previewScale, preview)
     // Convert CSS pixels to ground units, keeping the decal flat at every zoom level.
     const length = pointerSize / scale
     marker.mesh.scale.set(2 * length, length, 1)
@@ -351,7 +381,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       const front = c.side ? v * c.side : Math.abs(v) * ((c.mid - 0.5) * v > 0 ? 1.16 : 0.7)
       const target = c.side
         ? 1 - 0.826 * clamp((front - 0.045) / 0.245)
-        : 1 - 0.675 * clamp((front - 0.15) / 0.35)
+        : f.autoLowerInterior ? 1 - 0.675 * clamp((front - 0.15) / 0.35) : 1
       c.g.scale.y = smooth(c.g.scale.y, target, 81)
     }
     post.render(world, cam)
@@ -462,14 +492,18 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
       request()
     },
     control(a: Action) {
+      intro.stop()
       if (a === 'reset' || a === 'top') {
         const top = a === 'top' && dest.pitch !== Math.PI / 2
         dest = { ...(top ? overhead : initial) }
+        // Return by the shortest arc, including after a long idle orbit.
+        dest.angle += Math.round((angle - dest.angle) / (2 * Math.PI)) * 2 * Math.PI
         onTop(top)
       } else dest.zoom = clamp(dest.zoom * (a === 'in' ? 1.2 : 1 / 1.2), 0.62, 3)
       request()
     },
     destroy() {
+      input?.abort()
       cancelAnimationFrame(raf)
       resize.disconnect()
       dispose(world)

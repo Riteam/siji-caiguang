@@ -39,6 +39,7 @@ export function App({ scene, autoLocate = true, registerPicker }: { scene: typeo
     [layers, setLayers] = useState([true, true, true, true, true])
   const [lamps, setLamps] = useState(true),
     [showBearing, setShowBearing] = useState(true),
+    [autoLowerInterior, setAutoLowerInterior] = useState(true),
     [top, setTop] = useState(false),
     [panel, setPanel] = useState<Panel>()
   const [playing, play] = useState<Mode>(),
@@ -108,8 +109,8 @@ export function App({ scene, autoLocate = true, registerPicker }: { scene: typeo
   }, [info])
   const editing = panel === 'house'
   useEffect(() => {
-    engine.current?.update({ ...home, day, place, sun, details, lamps, layers, editing, showBearing })
-  }, [home, day, time, place, details, lamps, layers, editing, showBearing])
+    engine.current?.update({ ...home, day, place, sun, details, lamps, layers, editing, showBearing, autoLowerInterior })
+  }, [home, day, time, place, details, lamps, layers, editing, showBearing, autoLowerInterior])
   useEffect(() => {
     if (!playing) return
     const lower = playing === 'season' || !lightOnly ? 0 : rise,
@@ -312,6 +313,7 @@ export function App({ scene, autoLocate = true, registerPicker }: { scene: typeo
             <>
               <Switch label="入夜自动开灯" value={lamps} set={setLamps} />
               <Switch label="显示房屋朝向" value={showBearing} set={setShowBearing} />
+              <Switch label="随视角自动降低内墙" value={autoLowerInterior} set={setAutoLowerInterior} />
               <Switch label="采光详情" value={details} set={setDetails} />
               <button className="row" onClick={() => open('layers')}>
                 自定义采光图层

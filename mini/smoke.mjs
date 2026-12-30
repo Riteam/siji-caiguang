@@ -84,6 +84,13 @@ assert.match(content(),/循环播放/)
 await tap('关闭')
 await tap('显示设置')
 assert.match(content(),/自定义采光图层/)
+assert.equal(page.frame.autoLowerInterior,true)
+const wallSwitch=()=>nodes().find(n=>n.payload.className==='switch' && n.firstChild.data==='随视角自动降低内墙')
+for (const expected of [false,true]) {
+  page.tap(event(wallSwitch()))
+  await wait(160)
+  assert.equal(page.frame.autoLowerInterior,expected)
+}
 const bearingSwitch=nodes().find(n=>n.payload.className==='switch' && n.firstChild.data==='显示房屋朝向')
 page.tap(event(bearingSwitch))
 await wait(160)

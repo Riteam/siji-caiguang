@@ -127,9 +127,10 @@ export function model(index: number, furnished: boolean, textured = true) {
       m.castShadow = cast
       return m
     }
-    function solid(t: number, y: number, a: number, h: number, c = wall) {
+    function solid(t: number, y: number, a: number, h: number, c = wall, trimTop = 0) {
       if (a < 0.001 || h <= 0) return
-      part(t, y, 0, a, h, 0.16, c)
+      // The visible sill replaces the top of the wall. Keep the full-height shadow proxy.
+      part(t, y - trimTop / 2, 0, a, h - trimTop, 0.16, c)
       group = base
       if (along) box(q.x + t, y, q.z, a, h, 0.16, ghost)
       else box(q.x, y, q.z + t, 0.16, h, a, ghost)
@@ -149,12 +150,14 @@ export function model(index: number, furnished: boolean, textured = true) {
           part(t + a * 0.34, 1, j * 0.11, 0.14, 0.038, 0.065, slate)
         }
       } else {
-        solid(t, s / 2, a, s)
-        const bay = kind === 'bay',
+        const cap = s > 0.2 ? 0.05 : 0,
+          bay = kind === 'bay',
           o = bay ? 0.44 : 0,
           edge = o * q.side
+        solid(t, s / 2, a, s, wall, cap)
         if (bay) {
-          part(t, s - 0.06, edge / 2, a + 0.14, 0.12, o + 0.2, wall, true)
+          const baseHeight = 0.12 - cap
+          part(t, s - cap - baseHeight / 2, edge / 2, a + 0.14, baseHeight, o + 0.2, wall, true)
           for (const j of [-1, 1]) part(t + (j * a) / 2, (h + s) / 2, edge / 2, 0.08, h - s, o, wall, true)
           group = base
           box(q.x + t, h + 0.06, q.z + edge / 2, a + 0.14, 0.12, o + 0.12, ghost)
@@ -164,7 +167,7 @@ export function model(index: number, furnished: boolean, textured = true) {
         for (const y of [s + 0.025, h - 0.025]) part(t, y, edge, a, 0.05, 0.115, slate)
         for (let j = 1; j < (a > 2.15 ? 3 : 2); j++)
           part(l + (j * a) / (a > 2.15 ? 3 : 2), (s + h) / 2, edge, 0.038, h - s, 0.065, slate)
-        if (s > 0.2) part(t, s - 0.025, edge / 2, a + 0.08, 0.05, 0.27 + o, '#ded5c8')
+        if (cap) part(t, s - cap / 2, edge / 2, a + 0.08, cap, 0.27 + o, '#ded5c8', bay)
       }
       start = t + a / 2
     }

@@ -36,7 +36,7 @@ const levels = 12
 await writeFile(out+'.wxml',Array.from({length:levels},(_,i)=>template
   .replace('level0','level'+i).replaceAll('is="level1"','is="level'+(i+1)+'"')
   .replace(/<template is="level12"[^>]+\/>/g,'')).join('\n')+
-  '<template is="level0" data="{{nodes:tree,flat:flat,overlay:overlay}}"/>')
+  '<view capture-bind:touchstart="interrupt"><template is="level0" data="{{nodes:tree,flat:flat,overlay:overlay}}"/></view>')
 
 // Resolve the very same Lucide icons at build time without shipping React DOM.
 const sources = await Promise.all(['App','Panels','Timelines'].map(name=>read('../src/'+name+'.tsx')))
