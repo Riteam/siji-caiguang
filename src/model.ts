@@ -38,7 +38,7 @@ function floorMap(w: number, d: number, items: Item[]) {
   map.anisotropy = 8
   return map
 }
-export function model(index: number, furnished: boolean) {
+export function model(index: number, furnished: boolean, textured = true) {
   const p = plan(index),
     { w, d, items } = p,
     root = new T.Group(),
@@ -93,7 +93,7 @@ export function model(index: number, furnished: boolean) {
     slate = '#575557',
     cotton = '#faf7ee'
   box(w / 2, -0.145, d / 2, w + 0.22, 0.28, d + 0.22, '#e9dfd1', 0.05)
-  const floor = new T.MeshStandardMaterial({ map: floorMap(w, d, furnished ? items : []) })
+  const floor = new T.MeshStandardMaterial(textured ? { map: floorMap(w, d, furnished ? items : []) } : { color: 0xdec5a4 })
   box(w / 2, -0.014, d / 2, w, 0.028, d, floor)
   box(w / 2, 2.85, d / 2, w + 0.14, 0.15, d + 0.14, ghost)
   if (p.balcony) {

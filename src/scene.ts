@@ -14,6 +14,7 @@ export type Frame = {
   sun: Sun
   lamps: boolean
   showBearing: boolean
+  previewRect?: { top: number; height: number; width: number }
   details: boolean
   layers: boolean[]
 }
@@ -61,12 +62,17 @@ function groundPointer() {
   )
   mesh.rotation.x = -Math.PI / 2
   mesh.renderOrder = 1
-  const pointer = new Path2D('M384 189 L314 34 L384 77 L454 34 Z')
   function paint(frame: Frame) {
     const dark = frame.sun.alt < -4
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = dark ? '#ffbe61' : '#cf8726'
-    ctx.fill(pointer)
+    ctx.beginPath()
+    ctx.moveTo(384, 189)
+    ctx.lineTo(314, 34)
+    ctx.lineTo(384, 77)
+    ctx.lineTo(454, 34)
+    ctx.closePath()
+    ctx.fill()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = '600 110px "Microsoft YaHei", sans-serif'
@@ -78,10 +84,11 @@ function groundPointer() {
   return { mesh, paint }
 }
 
-export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void) {
+export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boolean) => void, canvasNode?: HTMLCanvasElement, onError?: (error: unknown) => void) {
   const world = new T.Scene(),
     cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160)
   const renderer = new T.WebGLRenderer({
+    canvas: canvasNode,
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
@@ -91,7 +98,7 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const post = shading(renderer)
   const canvas = renderer.domElement
-  host.prepend(canvas)
+  if (!canvasNode) host.prepend(canvas)
   const season = host.parentElement!.querySelector<HTMLElement>('.season')!
   const daily = host.parentElement!.querySelector<HTMLElement>('.daily')!
   const portrait = matchMedia('(orientation: portrait) and (max-width: 760px)')
@@ -232,7 +239,9 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
   let raf = 0,
     prev = 0
   function request() {
-    if (!raf) raf = requestAnimationFrame(draw)
+    if (!raf) raf = requestAnimationFrame(onError ? ms => {
+      try { draw(ms) } catch (error) { onError(error) }
+    } : draw)
   }
   function draw(ms: number) {
     raf = 0
@@ -292,9 +301,13 @@ export function scene(host: HTMLDivElement, settings: () => void, onTop: (v: boo
     const sheet = f.editing && (portrait.matches || sidePanel.matches)
       ? host.parentElement!.querySelector('dialog[open]')
       : null
-    const targetPreview = sheet ? 1 : 0
+    const targetPreview = sheet || f.previewRect ? 1 : 0
     // Measure the final sheet layout without its slide-in transform. Keep it for the return animation.
-    if (sheet && (!preview || resized)) {
+    if (f.previewRect) {
+      previewTop = f.previewRect.top
+      previewHeight = f.previewRect.height
+      previewWidth = f.previewRect.width
+    } else if (sheet && (!preview || resized)) {
       const main = host.parentElement!
       if (sidePanel.matches) {
         previewWidth = sheet.getBoundingClientRect().left

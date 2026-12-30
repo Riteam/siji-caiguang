@@ -1,0 +1,8 @@
+{
+  "pages": ["pages/home/index"],
+  "window": {
+    "navigationBarTitleText": "四季采光",
+    "navigationBarBackgroundColor": "#f7f4ec",
+    "navigationBarTextStyle": "black"
+  }
+}
