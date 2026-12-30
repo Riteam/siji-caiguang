@@ -1,6 +1,6 @@
 # 四季采光 · 双端开发
 
-在仓库根目录运行 `npm ci` 和 `npm run check:both`。使用 Node.js 24 或更高版本。微信开发者工具导入 `mini`，项目配置指向 `mini/dist`。仓库默认游客模式，本地可使用自己的 AppID。不要提交密钥。
+在仓库根目录运行 `npm ci` 和 `npm run check:both`。使用 Node.js 24 或更高版本。微信开发者工具导入 `mini`，项目配置指向 `mini/dist`。仓库已配置「四季采光」的 AppID，其他开发者可在导入时选择测试号或自己的 AppID。不要提交密钥。
 
 ## 日常更新
 
