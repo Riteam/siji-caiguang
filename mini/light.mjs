@@ -48,14 +48,23 @@ export function draw(ctx, width, height, p, sun, mirror, furnished) {
   }
   if (furnished) for (const [kind,x,z,w,d] of p.items) {
     if (kind === 'living') {
-      box('#748d83',x,z+.3,.78,2.15)
-      box('#aa805d',x+1.25,z+.87,.64,1.02)
+      const middle = z + Math.min(1.54,d/2), length = w < 3 ? 2 : 2.38
+      box('#748d83',x+.03,middle-length/2,.88,length)
+      box('#aa805d',x+w/2-.24,middle-.5175,.68,1.035)
+      if (w >= 3) box('#aa805d',x+w-.42,middle-.945,.405,1.89)
+    } else if (kind === 'table') {
+      box('#b18e6a',x,z,w,d)
+      for (const j of [-1,1]) for (const k of (z < .8 ? [1] : [-1,1]))
+        box('#948776',x+w/2+j*w*.249-.215,z+d/2+k*.589-.21,.43,.42)
+    } else if (kind === 'kitchen') {
+      box('#b18e6a',x,z,w,.64)
+      if (w > 2) box('#aaa9a6',x+w-.71,z+d-.76,.7,.72)
     } else if (kind === 'bed') {
       box('#fdf6e6',x,z,w,d)
       box('#acbdb1',x,z+.54,w,d-.54)
       box('#dfd8c7',x+.12,z+.08,w-.24,.32)
     } else if (kind === 'plant') box('#50775c',x-.18,z-.18,.36,.36)
-    else box(kind === 'bath' ? '#cad6d4' : '#b18e6a',x,z,w,kind === 'kitchen' ? .52 : d)
+    else box(kind === 'bath' ? '#cad6d4' : '#b18e6a',x,z,w,d)
   }
   for (const wall of p.walls) {
     const horizontal = wall.axis === 'x'

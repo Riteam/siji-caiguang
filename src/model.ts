@@ -191,12 +191,12 @@ export function model(index: number, furnished: boolean, textured = true) {
         for (const j of [-1, 1]) {
           box(X + j * a * 0.238, 0.72, z + 0.39, a * 0.43, 0.18, 0.44, '#fffef9', 0.083).rotation.y =
             j * 0.05
-          if (j === 1 && a > 1.53 && x + a + 0.51 < w) {
-            box(x + a + 0.285, 0.26, z + 0.41, 0.44, 0.49, 0.46, light, 0.02)
-            cyl(x + a + 0.28, 0.57, z + 0.4, 0.06, 0.16, wood)
-            cyl(x + a + 0.28, 0.744, z + 0.4, 0.151, 0.19, cotton, 0.107)
-          }
         }
+      }
+      if (kind === 'nightstand') {
+        box(X, 0.26, Z, a, 0.49, b, light, 0.02)
+        cyl(X, 0.57, Z, 0.06, 0.16, wood)
+        cyl(X, 0.744, Z, 0.151, 0.19, cotton, 0.107)
       }
       if (kind === 'living') {
         const small = a < 3,
@@ -240,14 +240,12 @@ export function model(index: number, furnished: boolean, textured = true) {
         box(tx, 0.46, m, 0.68, 0.071, 1.035, light, 0.031)
         box(tx, 0.52, m + 0.17, 0.23, 0.051, 0.311, cotton).rotation.y = 0.31
         cyl(tx, 0.59, m - 0.21, 0.09, 0.204, '#7f8678', 0.055)
-        const tv = x + a - 0.218
-        box(tv, 0.243, m, 0.405, 0.4, 1.89, light, 0.031)
-        box(tv, 0.48, m, 0.23, 0.05, 0.66, slate)
-        box(tv, 1.035, m, 0.075, 0.94, 1.57, '#36363c', 0.025)
-        box(tv - 0.04, 1.035, m, 0.01, 0.875, 1.51, '#41424a')
-        if (!small && a > 3.8 && index !== 2) {
-          box(tx + 0.84, 0.331, m - 1.445, 0.7, 0.51, 0.693, '#a59e92', 0.09)
-          box(tx + 0.84, 0.71, m - 1.722, 0.698, 0.42, 0.175, '#bdb2a3', 0.07)
+        if (!small) {
+          const tv = x + a - 0.218
+          box(tv, 0.243, m, 0.405, 0.4, 1.89, light, 0.031)
+          box(tv, 0.48, m, 0.23, 0.05, 0.66, slate)
+          box(tv, 1.035, m, 0.075, 0.94, 1.57, '#36363c', 0.025)
+          box(tv - 0.04, 1.035, m, 0.01, 0.875, 1.51, '#41424a')
         }
       }
       if (kind === 'table') {
@@ -255,6 +253,7 @@ export function model(index: number, furnished: boolean, textured = true) {
         for (const j of [-1, 1])
           for (const k of [-1, 1]) {
             cyl(X + j * a * 0.39, 0.39, Z + k * 0.31, 0.043, 0.77, wood)
+            if (k < 0 && z < 0.8) continue // Wall-side dining table seats two.
             const cx = X + j * a * 0.249,
               cz = Z + k * 0.589
             box(cx, 0.44, cz, 0.431, 0.093, 0.42, '#b5aa98', 0.038)
@@ -272,11 +271,13 @@ export function model(index: number, furnished: boolean, textured = true) {
         box(X, 1, Z + 0.14, 0.43, 0.3, 0.026, slate)
         cyl(X, 0.25, z - 0.26, 0.206, 0.5, '#a59d8e')
       }
-      if (kind === 'closet') {
+      if (kind === 'closet' || kind === 'closetLeft') {
+        const face = kind === 'closet' ? x + a : x
+        const handle = face + (kind === 'closet' ? 0.037 : -0.037)
         box(X, 1.12, Z, a, 2.24, b, '#b89b7f')
         for (let j = 0; j < 4; j++) {
-          box(x + a, 1.12, z + (b * (j + 0.5)) / 4, 0.051, 2.2, b / 4 - 0.016, '#d7bda0')
-          box(x + a + 0.037, 1.05, z + (b * (j + 0.5)) / 4, 0.022, 0.325, 0.027, wood)
+          box(face, 1.12, z + (b * (j + 0.5)) / 4, 0.051, 2.2, b / 4 - 0.016, '#d7bda0')
+          box(handle, 1.05, z + (b * (j + 0.5)) / 4, 0.022, 0.325, 0.027, wood)
         }
       }
       if (kind === 'kitchen') {
@@ -288,7 +289,7 @@ export function model(index: number, furnished: boolean, textured = true) {
         for (const j of [-1, 1]) cyl(x + a * 0.256 + 0.14 * j, 0.958, z + 0.31, 0.113, 0.019, '#34343a')
         box(x + a * 0.72, 0.946, z + 0.31, 0.51, 0.025, 0.41, '#999c9b', 0.012)
         cyl(x + a * 0.72, 1.056, z + 0.074, 0.02, 0.31, slate)
-        if (a > 2) box(x + a - 0.36, 0.957, z + 1.105, 0.7, 1.91, 0.72, '#bcbdba', 0.041)
+        if (a > 2) box(x + a - 0.36, 0.957, z + b - 0.4, 0.7, 1.91, 0.72, '#bcbdba', 0.041)
       }
       if (kind === 'bath') {
         box(X, 0.021, Z, a + 0.06, 0.036, b, '#bcbab3')
