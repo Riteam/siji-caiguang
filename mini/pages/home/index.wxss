@@ -1,0 +1,20 @@
+page{background:#f7f4ec;color:#243f39;font-size:28rpx}
+.wrap{padding:20rpx 28rpx 60rpx}
+.row{display:flex;align-items:center;justify-content:space-between}
+.top{font-weight:600;gap:16rpx;padding:4rpx 4rpx 26rpx}
+.scene,.controls{border-radius:32rpx;padding:24rpx 28rpx;background:#fffefa}
+.scene{background:linear-gradient(155deg,#f9e8c6,#e4eee7)}
+.time{font-size:48rpx;font-weight:700;letter-spacing:-2rpx}
+.now,.play{color:#fff;background:#27594e;border-radius:36rpx;padding:12rpx 20rpx;font-size:24rpx}
+canvas{width:100%;height:480rpx}
+.legend,.options,.note,.metrics{font-size:24rpx;color:#52665f}
+.metrics{padding:26rpx 14rpx}
+.metrics view view{font-size:32rpx;font-weight:600;margin-top:6rpx;color:#203f37}
+.controls .row{min-height:88rpx}
+.controls .row>text:first-child,.controls picker{width:100rpx}
+.controls .row>text:last-child{min-width:78rpx;text-align:center}
+slider{flex:1;margin:0 32rpx 0 16rpx}
+.options{border-top:1px solid #efece4;margin-top:12rpx}
+.controls .options>text:first-child{width:auto}
+.options text{padding:16rpx 0}
+.note{line-height:1.7;padding:24rpx 10rpx}

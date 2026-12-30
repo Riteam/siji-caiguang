@@ -1,0 +1,7 @@
+{
+  "appid": "touristappid",
+  "projectname": "siji-caiguang",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "dist/",
+  "setting": { "es6": false, "minified": true }
+}
