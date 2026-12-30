@@ -18,3 +18,4 @@ slider{flex:1;margin:0 32rpx 0 16rpx}
 .controls .options>text:first-child{width:auto}
 .options text{padding:16rpx 0}
 .note{line-height:1.7;padding:24rpx 10rpx}
+.mode{color:#245447;background:#fffefa;padding:12rpx 18rpx;border-radius:30rpx;font-weight:bold}

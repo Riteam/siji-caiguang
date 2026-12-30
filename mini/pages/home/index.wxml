@@ -5,8 +5,9 @@
   </view>
   <view class="scene">
     <view class="row"><text class="time">{{time}}</text><text>{{date}} · {{term}}</text><text class="now" bindtap="today">回到现在</text></view>
-    <canvas id="floor" type="2d"></canvas>
-    <view class="row legend"><text>🟨 直射区　青线为窗</text><text>↓ 客厅朝{{direction}} {{bearing}}°</text></view>
+    <canvas wx:if="{{three}}" id="house" type="webgl" bindtouchstart="begin" catchtouchmove="drag"></canvas>
+    <canvas wx:else id="floor" type="2d"></canvas>
+    <view class="row legend"><text>{{three ? "拖动旋转" : "黄色直射 · 青线为窗"}}</text><text class="mode" bindtap="switchMode">{{three ? "看平面" : "看 3D"}}</text><text>{{three ? "" : "↓ "}}客厅朝{{direction}} {{bearing}}°</text></view>
   </view>
   <view class="metrics row">
     <view>日出<view>{{rise}}</view></view><view>日落<view>{{set}}</view></view>

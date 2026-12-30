@@ -5,7 +5,7 @@ import { draw } from '../../light.mjs'
 
 Page({
   data: {
-    day: 0, days, minute: 630, bearing: 180, index: 3, names, areas, terms: terms.slice(0,24),
+    three: false, day: 0, days, minute: 630, bearing: 180, index: 3, names, areas, terms: terms.slice(0,24),
     mirror: false, furnished: true, playing: '', location: label(fallback)
   },
   onLoad() {
@@ -14,8 +14,45 @@ Page({
   },
   onReady() { this.resize() },
   onResize() { this.resize() },
+  switchMode() {
+    this.stop()
+    this.cleanup()
+    this.setData({three:!this.data.three},()=>this.resize())
+  },
+  cleanup() {
+    this.viewport = null
+    this.requestId = (this.requestId || 0)+1
+    const scene = this.scene
+    this.scene = null
+    scene?.close()
+  },
+  fallback(error) {
+    console.warn('3D unavailable',error)
+    this.switchMode()
+    wx.showToast({title:'3D 不可用，已切回平面',icon:'none'})
+  },
+  begin(e) { this.last = e.touches[0] },
+  drag(e) {
+    const pt = e.touches[0]
+    if (this.scene && this.last) this.scene.rotate(pt.clientX-this.last.clientX,pt.clientY-this.last.clientY)
+    this.last = pt
+  },
   resize() {
+    this.cleanup()
+    const id = this.requestId
+    if (this.data.three) {
+      wx.createSelectorQuery().in(this).select('#house').fields({node:true,size:true}).exec(([res])=>{
+        if (id !== this.requestId) return
+        try {
+          const {node,width,height} = res
+          this.scene = require('./scene.js').create(node,width,height,Math.min(2,wx.getWindowInfo().pixelRatio))
+          this.update()
+        } catch (error) { this.fallback(error) }
+      })
+      return
+    }
     wx.createSelectorQuery().in(this).select('#floor').fields({node:true,size:true}).exec(([res])=>{
+      if (id !== this.requestId) return
       if (!res || !res.node) return wx.showToast({title:'请升级微信以显示户型',icon:'none'})
       const {node,width,height} = res
       const ratio = Math.min(3,wx.getWindowInfo().pixelRatio)
@@ -38,6 +75,10 @@ Page({
       term:term.name, direction:facing(bearing), rise:clock(span.rise), set:clock(span.set),
       altitude:sun.alt.toFixed(1), azimuth:Math.round(sun.az)%360,
       depth:depth ? depth.depth.toFixed(2)+' m' : '无直射'})
+    if (this.scene) {
+      try { this.scene.update(index,furnished,mirror,sun) }
+      catch (error) { this.fallback(error) }
+    }
     if (this.viewport) {
       const {ctx,width,height} = this.viewport
       draw(ctx,width,height,p,sun,mirror,furnished)
@@ -82,5 +123,5 @@ Page({
     if (this.data.playing) this.setData({playing:''})
   },
   onHide() { this.stop() },
-  onUnload() { this.stop(); this.viewport = null }
+  onUnload() { this.stop(); this.cleanup() }
 })

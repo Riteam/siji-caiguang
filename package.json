@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "build:mini": "node mini/build.mjs"
+    "build:mini": "node mini/build.mjs",
+    "test:mini": "node mini/smoke.mjs"
   },
   "license": "UNLICENSED",
   "type": "module",
